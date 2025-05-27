@@ -1,0 +1,175 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import type { UserPreferences, MealPlanData, MealContextForRecipe } from "@/lib/types";
+import { generateMealPlan } from "@/ai/flows/generate-meal-plan.ts";
+import { MealCard } from "@/components/meal-plan/MealCard";
+import { RecipeModal } from "@/components/meal-plan/RecipeModal";
+import { GroceryListDisplay } from "@/components/meal-plan/GroceryListDisplay";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AlertCircle, CheckCircle2, RotateCw } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardContent } from "@/components/ui/card";
+
+export default function MealPlanPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [userPreferences, setUserPreferences] = useState<UserPreferences | null>(null);
+  const [mealPlanData, setMealPlanData] = useState<MealPlanData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const [isRecipeModalOpen, setIsRecipeModalOpen] = useState(false);
+  const [selectedMealContext, setSelectedMealContext] = useState<MealContextForRecipe | null>(null);
+
+  const fetchMealPlan = useCallback(async (preferences: UserPreferences) => {
+    setIsLoading(true);
+    setError(null);
+    setMealPlanData(null);
+    try {
+      const plan = await generateMealPlan({
+        dietaryRestrictions: preferences.dietaryRestrictions,
+        cuisinePreferences: preferences.cuisinePreferences,
+        budget: String(preferences.budget), // Ensure budget is string
+        householdSize: Number(preferences.householdSize),
+        mealsPerWeek: Number(preferences.mealsPerWeek),
+      });
+      setMealPlanData(plan);
+    } catch (err) {
+      console.error("Failed to generate meal plan:", err);
+      setError("Oops! We couldn't generate your meal plan. Please try again in a moment.");
+      toast({
+        title: "Error Generating Plan",
+        description: "There was an issue creating your meal plan. Please try refreshing.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    const storedPrefs = localStorage.getItem("userPreferences");
+    if (storedPrefs) {
+      const prefs = JSON.parse(storedPrefs) as UserPreferences;
+      setUserPreferences(prefs);
+      fetchMealPlan(prefs);
+    } else {
+      router.replace("/onboarding");
+    }
+  }, [router, fetchMealPlan]);
+
+  const handleViewRecipe = (mealContext: MealContextForRecipe) => {
+    setSelectedMealContext(mealContext);
+    setIsRecipeModalOpen(true);
+  };
+
+  const handleConfirmPlan = () => {
+    toast({
+      title: "Meal Plan Confirmed!",
+      description: "Your delicious week of meals is locked in. Enjoy!",
+      action: <Button variant="outline" size="sm" onClick={() => console.log("Undo or further action")}>Details</Button>,
+    });
+    // Potentially save confirmation state or trigger other actions
+  };
+
+  const handleRegeneratePlan = () => {
+    if (userPreferences) {
+      toast({
+        title: "Regenerating Plan...",
+        description: "Hold tight, we're cooking up a new plan for you!",
+      });
+      fetchMealPlan(userPreferences);
+    }
+  };
+
+
+  if (!userPreferences && isLoading) { // Still loading preferences or redirecting
+    return (
+      <div className="container mx-auto py-8 px-4 space-y-6">
+        <Skeleton className="h-12 w-1/2 mx-auto" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-64 w-full rounded-lg" />)}
+        </div>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="container mx-auto py-8 px-4">
+      <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
+        <h1 className="text-3xl font-bold text-primary">Your Weekly Meal Plan</h1>
+        <div className="flex gap-2">
+          <Button onClick={handleRegeneratePlan} variant="outline" disabled={isLoading}>
+            <RotateCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+            Regenerate Plan
+          </Button>
+          <Button onClick={handleConfirmPlan} className="bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isLoading || !mealPlanData}>
+            <CheckCircle2 className="w-4 h-4 mr-2" />
+            Confirm Plan
+          </Button>
+        </div>
+      </div>
+
+      {isLoading && !error && (
+         <div className="space-y-6">
+           <Alert>
+             <AlertCircle className="h-4 w-4" />
+             <AlertTitle>Generating Your Meal Plan...</AlertTitle>
+             <AlertDescription>
+               Our chefs (aka AI) are hard at work. This might take a moment.
+             </AlertDescription>
+           </Alert>
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <Skeleton className="h-96 w-full rounded-lg" />
+              <Skeleton className="h-96 w-full rounded-lg" />
+           </div>
+           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+             {[...Array(7)].map((_, i) => <Skeleton key={i} className="h-80 w-full rounded-lg" />)}
+           </div>
+         </div>
+      )}
+
+      {error && !isLoading && (
+        <Alert variant="destructive" className="mb-6">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription>{error} You can try regenerating the plan or <a href="/onboarding" className="underline">update your preferences</a>.</AlertDescription>
+        </Alert>
+      )}
+
+      {!isLoading && mealPlanData && (
+        <div className="space-y-8">
+          <Card>
+            <CardContent className="p-6">
+              <GroceryListDisplay groceryList={mealPlanData.groceryList} />
+            </CardContent>
+          </Card>
+          
+          <h2 className="text-2xl font-semibold text-foreground mt-8 mb-4">Daily Meals</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {mealPlanData.mealPlan.map((dayMeal) => (
+              <MealCard 
+                key={dayMeal.day} 
+                dayMeal={dayMeal} 
+                onViewRecipe={handleViewRecipe}
+                cuisinePreference={userPreferences?.cuisinePreferences || "any"}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+      
+      {selectedMealContext && userPreferences && (
+        <RecipeModal
+          isOpen={isRecipeModalOpen}
+          onClose={() => setIsRecipeModalOpen(false)}
+          mealContext={selectedMealContext}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,101 @@
+// use server'
+'use server';
+/**
+ * @fileOverview Generates a personalized weekly meal plan based on user preferences.
+ *
+ * - generateMealPlan - A function that generates the meal plan.
+ * - MealPlanInput - The input type for the generateMealPlan function.
+ * - MealPlanOutput - The return type for the generateMealPlan function.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+const MealPlanInputSchema = z.object({
+  dietaryRestrictions: z
+    .string()
+    .describe(
+      'Dietary restrictions of the user, such as vegan, vegetarian, gluten-free, keto, etc.'
+    ),
+  cuisinePreferences: z
+    .string()
+    .describe('Cuisine preferences of the user, such as Italian, Mexican, Indian, etc.'),
+  budget: z.string().describe('The budget of the user for the weekly meal plan.'),
+  householdSize: z.number().describe('The number of people in the household.'),
+  mealsPerWeek: z.number().describe('The number of meals the user wants per week.'),
+});
+
+export type MealPlanInput = z.infer<typeof MealPlanInputSchema>;
+
+const MealPlanOutputSchema = z.object({
+  mealPlan: z.array(
+    z.object({
+      day: z.string().describe('The day of the week.'),
+      breakfast: z.string().describe('The breakfast for the day.'),
+      lunch: z.string().describe('The lunch for the day.'),
+      dinner: z.string().describe('The dinner for the day.'),
+      snacks: z.string().describe('The snacks for the day.'),
+    })
+  ).describe('A list of meals for the week, including breakfast, lunch, dinner, and snacks.'),
+  groceryList: z
+    .string()
+    .describe('A categorized shopping list for all the ingredients in the meal plan.'),
+});
+
+export type MealPlanOutput = z.infer<typeof MealPlanOutputSchema>;
+
+export async function generateMealPlan(input: MealPlanInput): Promise<MealPlanOutput> {
+  return generateMealPlanFlow(input);
+}
+
+const prompt = ai.definePrompt({
+  name: 'generateMealPlanPrompt',
+  input: {schema: MealPlanInputSchema},
+  output: {schema: MealPlanOutputSchema},
+  prompt: `You are a meal planning expert. Generate a 7-day meal plan based on the user's dietary restrictions, cuisine preferences, budget, household size, and the number of meals they want per week.
+
+Dietary Restrictions: {{{dietaryRestrictions}}}
+Cuisine Preferences: {{{cuisinePreferences}}}
+Budget: {{{budget}}}
+Household Size: {{{householdSize}}}
+Meals per Week: {{{mealsPerWeek}}}
+
+Ensure that the meal plan is balanced and healthy. Also, provide a categorized shopping list for all the ingredients in the meal plan.
+
+Output should be in JSON format.
+
+Here's an example of the desired JSON output format:
+
+{
+  "mealPlan": [
+    {
+      "day": "Monday",
+      "breakfast": "Oatmeal with berries and nuts",
+      "lunch": "Leftover chicken salad sandwich",
+      "dinner": "Salmon with roasted vegetables",
+      "snacks": "Apple slices with peanut butter"
+    },
+    {
+      "day": "Tuesday",
+      "breakfast": "Scrambled eggs with whole-wheat toast",
+      "lunch": "Quinoa salad with chickpeas and vegetables",
+      "dinner": "Chicken stir-fry with brown rice",
+      "snacks": "Greek yogurt with fruit"
+    }
+  ],
+  "groceryList": "Fruits: Berries, Apple. \nVegetables: Assorted roasted vegetables, lettuce, stir fry mix.\nGrains: Oatmeal, bread, quinoa, brown rice.\nProtein: Eggs, chicken, salmon, greek yogurt, peanut butter.\nOther: Nuts, chickpeas."
+}
+`,
+});
+
+const generateMealPlanFlow = ai.defineFlow(
+  {
+    name: 'generateMealPlanFlow',
+    inputSchema: MealPlanInputSchema,
+    outputSchema: MealPlanOutputSchema,
+  },
+  async input => {
+    const {output} = await prompt(input);
+    return output!;
+  }
+);
