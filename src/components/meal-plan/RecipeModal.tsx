@@ -73,9 +73,9 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           )}
         </DialogHeader>
         
-        <ScrollArea className="flex-grow"> {/* Removed pr-6 -mr-6 */}
+        <ScrollArea className="flex-grow min-h-0"> {/* Added min-h-0 here */}
           {isLoading && (
-            <div className="space-y-4 p-4"> {/* Added p-4 */}
+            <div className="space-y-4 p-4">
               <Skeleton className="h-6 w-3/4" />
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-4 w-1/3" />
@@ -86,7 +86,7 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
             </div>
           )}
           {recipe && !isLoading && (
-            <div className="space-y-4 p-4"> {/* Added p-4 */}
+            <div className="space-y-4 p-4">
               <h3 className="text-xl font-semibold text-accent">{recipe.recipeName}</h3>
               <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1"><Utensils size={16} /> Prep: {recipe.prepTime}</span>
@@ -115,3 +115,4 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
     </Dialog>
   );
 }
+
