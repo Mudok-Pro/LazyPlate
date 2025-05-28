@@ -62,8 +62,8 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg md:max-w-xl lg:max-w-2xl max-h-[90vh] flex flex-col">
-        <DialogHeader className="pr-6"> {/* Added pr-6 to prevent overlap with close button */}
+      <DialogContent className="sm:max-w-lg md:max-w-xl lg:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"> {/* Added overflow-hidden */}
+        <DialogHeader className="pr-6 flex-shrink-0"> {/* Added flex-shrink-0 */}
           <DialogTitle className="text-2xl text-primary flex items-center gap-2">
              <CookingPot size={28} /> {mealContext?.mealName || "Recipe"}
           </DialogTitle>
@@ -76,8 +76,8 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           )}
         </DialogHeader>
         
-        <ScrollArea className="flex-grow min-h-0"> {/* Ensure ScrollArea can shrink and grow */}
-          <div className="p-4 pb-8"> {/* Added more bottom padding (pb-8) to this inner div */}
+        <ScrollArea className="flex-grow min-h-0"> 
+          <div className="p-4 pb-8"> 
             {isLoading && (
               <div className="space-y-4">
                 <Skeleton className="h-6 w-3/4" />
@@ -113,11 +113,10 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           </div>
         </ScrollArea>
         
-        <DialogFooter className="mt-auto pt-4">
+        <DialogFooter className="mt-auto pt-4 flex-shrink-0"> {/* Added flex-shrink-0 */}
           <Button onClick={onClose} variant="outline">Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
-
