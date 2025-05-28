@@ -23,6 +23,8 @@ const MealPlanInputSchema = z.object({
   budget: z.string().describe('The budget of the user for the weekly meal plan.'),
   householdSize: z.number().describe('The number of people in the household.'),
   mealsPerWeek: z.number().describe('The number of meals the user wants per week.'),
+  targetDailyCalories: z.number().optional().describe('Optional target daily caloric intake for the user.'),
+  micronutrientPreferences: z.string().optional().describe('Optional micronutrient preferences for the user (e.g., high in Iron, Vitamin D).'),
 });
 
 export type MealPlanInput = z.infer<typeof MealPlanInputSchema>;
@@ -59,8 +61,13 @@ Cuisine Preferences: {{{cuisinePreferences}}}
 Budget: {{{budget}}}
 Household Size: {{{householdSize}}}
 Meals per Week: {{{mealsPerWeek}}}
+{{#if targetDailyCalories}}Target Daily Calories: {{{targetDailyCalories}}}{{/if}}
+{{#if micronutrientPreferences}}Micronutrient Preferences: {{{micronutrientPreferences}}}{{/if}}
 
-Ensure that the meal plan is balanced and healthy. Also, provide a categorized shopping list for all the ingredients in the meal plan.
+Ensure that the meal plan is balanced and healthy. 
+{{#if targetDailyCalories}}Attempt to align the total daily calories for each day reasonably close to the user's target of {{{targetDailyCalories}}} calories.{{/if}}
+{{#if micronutrientPreferences}}Try to include foods rich in the specified micronutrients: {{{micronutrientPreferences}}}.{{/if}}
+Also, provide a categorized shopping list for all the ingredients in the meal plan.
 
 Output should be in JSON format.
 
@@ -83,7 +90,7 @@ Here's an example of the desired JSON output format:
       "snacks": "Greek yogurt with fruit"
     }
   ],
-  "groceryList": "Fruits: Berries, Apple. \nVegetables: Assorted roasted vegetables, lettuce, stir fry mix.\nGrains: Oatmeal, bread, quinoa, brown rice.\nProtein: Eggs, chicken, salmon, greek yogurt, peanut butter.\nOther: Nuts, chickpeas."
+  "groceryList": "Fruits: Berries, Apple. \\nVegetables: Assorted roasted vegetables, lettuce, stir fry mix.\\nGrains: Oatmeal, bread, quinoa, brown rice.\\nProtein: Eggs, chicken, salmon, greek yogurt, peanut butter.\\nOther: Nuts, chickpeas."
 }
 `,
 });

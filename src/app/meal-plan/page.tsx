@@ -12,7 +12,7 @@ import { GroceryListDisplay } from "@/components/meal-plan/GroceryListDisplay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertCircle, CheckCircle2, RotateCw } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function MealPlanPage() {
   const router = useRouter();
@@ -33,9 +33,11 @@ export default function MealPlanPage() {
       const plan = await generateMealPlan({
         dietaryRestrictions: preferences.dietaryRestrictions,
         cuisinePreferences: preferences.cuisinePreferences,
-        budget: String(preferences.budget), // Ensure budget is string
+        budget: String(preferences.budget), 
         householdSize: Number(preferences.householdSize),
         mealsPerWeek: Number(preferences.mealsPerWeek),
+        targetDailyCalories: preferences.targetDailyCalories, // Pass new preference
+        micronutrientPreferences: preferences.micronutrientPreferences, // Pass new preference
       });
       setMealPlanData(plan);
     } catch (err) {
@@ -114,13 +116,30 @@ export default function MealPlanPage() {
         </div>
       </div>
 
+      {userPreferences && (
+        <Card className="mb-8 bg-card/80 shadow-md">
+          <CardHeader>
+            <CardTitle className="text-xl text-accent">Current Preferences</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
+            <p><strong>Diet:</strong> {userPreferences.dietaryRestrictions}</p>
+            <p><strong>Cuisine:</strong> {userPreferences.cuisinePreferences}</p>
+            <p><strong>Budget:</strong> {userPreferences.budget}</p>
+            <p><strong>Household:</strong> {userPreferences.householdSize} person(s)</p>
+            <p><strong>Meals/Week:</strong> {userPreferences.mealsPerWeek}</p>
+            {userPreferences.targetDailyCalories && <p><strong>Calories:</strong> ~{userPreferences.targetDailyCalories} kcal/day</p>}
+            {userPreferences.micronutrientPreferences && <p className="col-span-full"><strong>Micronutrients:</strong> {userPreferences.micronutrientPreferences}</p>}
+          </CardContent>
+        </Card>
+      )}
+
       {isLoading && !error && (
          <div className="space-y-6">
            <Alert>
              <AlertCircle className="h-4 w-4" />
              <AlertTitle>Generating Your Meal Plan...</AlertTitle>
              <AlertDescription>
-               Our chefs (aka AI) are hard at work. This might take a moment.
+               Our AI chefs are crafting a personalized plan based on your preferences, including calorie and micronutrient goals if provided. This might take a moment.
              </AlertDescription>
            </Alert>
            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

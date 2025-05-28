@@ -1,9 +1,10 @@
 "use client";
 
-import * as z from "zod"; // Added this import
+import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -23,9 +24,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { UserPreferences } from "@/lib/types";
-// import { saveUserPreferences } from "@/actions/userPreferencesActions"; // Server action (conceptual for now)
+import { calculateDailyCalories, type CalorieCalculatorInputs } from "@/ai/flows/calculate-daily-calories";
+import { AlertCircle, Calculator, Leaf, Loader2 } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+
 
 const formSchema = z.object({
   dietaryRestrictions: z.string().min(2, "Please specify dietary restrictions (e.g., none, vegan, gluten-free)."),
@@ -33,11 +40,25 @@ const formSchema = z.object({
   budget: z.enum(["low", "medium", "high", "any"]),
   householdSize: z.coerce.number().min(1, "Household size must be at least 1.").max(10, "Household size cannot exceed 10."),
   mealsPerWeek: z.coerce.number().min(1, "Meals per week must be at least 1.").max(21, "Meals per week cannot exceed 21 (3 meals/day)."),
+  
+  targetDailyCalories: z.coerce.number().positive("Target calories must be a positive number.").optional(),
+  micronutrientPreferences: z.string().optional(),
+
+  // Calculator specific inputs - optional in the form if user manually enters targetDailyCalories
+  age: z.coerce.number().min(1, "Age must be at least 1.").optional(),
+  height: z.coerce.number().min(1, "Height in cm must be positive.").optional(), // in cm
+  weight: z.coerce.number().min(1, "Weight in kg must be positive.").optional(), // in kg
+  gender: z.enum(["male", "female", "other"]).optional(),
+  activityLevel: z.enum(["sedentary", "light", "moderate", "active", "veryActive", "extraActive"]).optional(),
+  goal: z.enum(["lose", "maintain", "gain"]).optional(),
+  bodyFatPercentage: z.coerce.number().min(0).max(100, "Body fat % must be between 0 and 100.").optional(),
 });
 
 export function UserPreferencesForm() {
   const router = useRouter();
   const { toast } = useToast();
+  const [isCalculating, setIsCalculating] = useState(false);
+  const [calculatorError, setCalculatorError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -47,19 +68,85 @@ export function UserPreferencesForm() {
       budget: "medium",
       householdSize: 1,
       mealsPerWeek: 7,
+      targetDailyCalories: undefined,
+      micronutrientPreferences: "",
+      age: undefined,
+      height: undefined,
+      weight: undefined,
+      gender: undefined,
+      activityLevel: undefined,
+      goal: undefined,
+      bodyFatPercentage: undefined,
     },
   });
 
+  async function handleCalculateCalories() {
+    const { age, height, weight, gender, activityLevel, goal, bodyFatPercentage } = form.getValues();
+
+    if (!age || !height || !weight || !gender || !activityLevel || !goal) {
+      setCalculatorError("Please fill in all required fields for calculation: Age, Height, Weight, Gender, Activity Level, and Goal.");
+      toast({
+        title: "Missing Information",
+        description: "Required fields for calorie calculation are missing.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setCalculatorError(null);
+    setIsCalculating(true);
+    try {
+      const inputs: CalorieCalculatorInputs = {
+        age,
+        height,
+        weight,
+        gender,
+        activityLevel,
+        goal,
+        bodyFatPercentage: bodyFatPercentage || undefined, // Ensure it's number or undefined
+      };
+      const result = await calculateDailyCalories(inputs);
+      if (result && typeof result.estimatedDailyCalories === 'number') {
+        form.setValue("targetDailyCalories", Math.round(result.estimatedDailyCalories));
+        toast({
+          title: "Calories Calculated!",
+          description: `Estimated daily calories: ${Math.round(result.estimatedDailyCalories)}. This has been updated in the form.`,
+        });
+      } else {
+        throw new Error("Invalid response from calorie calculator.");
+      }
+    } catch (error) {
+      console.error("Calorie calculation error:", error);
+      setCalculatorError("Could not calculate calories. Please check your inputs or try again later.");
+      toast({
+        title: "Calculation Error",
+        description: "Failed to calculate daily calories.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCalculating(false);
+    }
+  }
+
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    const preferences: UserPreferences = values;
+    const preferences: UserPreferences = {
+        ...values,
+        // Ensure numeric fields are numbers, not strings from input
+        householdSize: Number(values.householdSize),
+        mealsPerWeek: Number(values.mealsPerWeek),
+        targetDailyCalories: values.targetDailyCalories ? Number(values.targetDailyCalories) : undefined,
+        age: values.age ? Number(values.age) : undefined,
+        height: values.height ? Number(values.height) : undefined,
+        weight: values.weight ? Number(values.weight) : undefined,
+        bodyFatPercentage: values.bodyFatPercentage ? Number(values.bodyFatPercentage) : undefined,
+    };
     
-    // For demo: Save to localStorage directly from client-side
-    // In a real app with server actions truly on the server, this would be an API call or DB interaction.
     try {
       localStorage.setItem("userPreferences", JSON.stringify(preferences));
       toast({
         title: "Preferences Saved",
         description: "Your meal preferences have been saved successfully.",
+        action: <Leaf className="text-green-500"/>
       });
       router.push("/meal-plan");
     } catch (error) {
@@ -69,118 +156,302 @@ export function UserPreferencesForm() {
         variant: "destructive",
       });
     }
-
-    // Conceptual Server Action call:
-    // const result = await saveUserPreferences(preferences);
-    // if (result.success) {
-    //   localStorage.setItem("userPreferences", JSON.stringify(preferences)); // Still need this for client-side access
-    //   toast({
-    //     title: "Preferences Saved",
-    //     description: "Your meal preferences have been saved successfully.",
-    //   });
-    //   router.push("/meal-plan");
-    // } else {
-    //   toast({
-    //     title: "Error",
-    //     description: result.error || "Could not save preferences. Please try again.",
-    //     variant: "destructive",
-    //   });
-    // }
   }
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <FormField
-          control={form.control}
-          name="dietaryRestrictions"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Dietary Restrictions</FormLabel>
-              <FormControl>
-                <Input placeholder="e.g., Vegan, Gluten-free, None" {...field} />
-              </FormControl>
-              <FormDescription>
-                List any dietary needs or restrictions.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="cuisinePreferences"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Cuisine Preferences</FormLabel>
-              <FormControl>
-                <Input placeholder="e.g., Italian, Mexican, Any" {...field} />
-              </FormControl>
-              <FormDescription>
-                What types of food do you enjoy?
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="budget"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Weekly Budget</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select your budget range" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="any">Any / Flexible</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                Approximate budget for weekly groceries.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="householdSize"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Household Size</FormLabel>
-              <FormControl>
-                <Input type="number" min="1" max="10" {...field} />
-              </FormControl>
-              <FormDescription>
-                Number of people to plan meals for.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="mealsPerWeek"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Meals Per Week</FormLabel>
-              <FormControl>
-                <Input type="number" min="1" max="21" {...field} />
-              </FormControl>
-              <FormDescription>
-                How many main meals (breakfast, lunch, dinner) to plan.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Basic Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <FormField
+              control={form.control}
+              name="dietaryRestrictions"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Dietary Restrictions</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., Vegan, Gluten-free, None" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    List any dietary needs or restrictions.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="cuisinePreferences"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Cuisine Preferences</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., Italian, Mexican, Any" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    What types of food do you enjoy?
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <FormField
+                control={form.control}
+                name="budget"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Weekly Budget</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select budget" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="low">Low</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="high">High</SelectItem>
+                        <SelectItem value="any">Any / Flexible</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="householdSize"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Household Size</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" max="10" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="mealsPerWeek"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Meals Per Week</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" max="21" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Separator />
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Calorie & Nutrient Goals (Optional)</CardTitle>
+            <CardDescription>
+              Provide your target daily calories and any specific micronutrients you're focusing on.
+              Or, use our calculator below.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <FormField
+              control={form.control}
+              name="targetDailyCalories"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Target Daily Calories</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="e.g., 2000" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                  </FormControl>
+                  <FormDescription>
+                    Your desired daily caloric intake. Can be auto-filled by the calculator.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="micronutrientPreferences"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Micronutrient Preferences</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="e.g., High in Iron, Vitamin D, Omega-3" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    List any specific vitamins or minerals you want to focus on.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </CardContent>
+        </Card>
+
+        <Separator />
+        
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Daily Calorie Calculator</CardTitle>
+            <CardDescription>
+              Fill this section to estimate your daily calorie needs. This will update the "Target Daily Calories" field above.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="age"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Age (Years)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 30" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="gender"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Gender</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select gender" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+               <FormField
+                control={form.control}
+                name="height"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Height (cm)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 175" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="weight"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Weight (kg)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 70" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <FormField
+              control={form.control}
+              name="activityLevel"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Activity Level</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select activity level" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="sedentary">Sedentary (little or no exercise)</SelectItem>
+                      <SelectItem value="light">Lightly active (light exercise/sports 1-3 days/week)</SelectItem>
+                      <SelectItem value="moderate">Moderately active (moderate exercise/sports 3-5 days/week)</SelectItem>
+                      <SelectItem value="active">Active (hard exercise/sports 6-7 days a week)</SelectItem>
+                      <SelectItem value="veryActive">Very active (very hard exercise/sports & physical job)</SelectItem>
+                       <SelectItem value="extraActive">Extra active (very hard exercise/sports & physical job or 2x training)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="goal"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Primary Goal</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select goal" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="lose">Lose Weight</SelectItem>
+                        <SelectItem value="maintain">Maintain Weight</SelectItem>
+                        <SelectItem value="gain">Gain Weight</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="bodyFatPercentage"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Body Fat % (Optional)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 15" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            {calculatorError && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <FormDescription>{calculatorError}</FormDescription>
+              </Alert>
+            )}
+            <Button type="button" variant="outline" onClick={handleCalculateCalories} disabled={isCalculating} className="w-full sm:w-auto">
+              {isCalculating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Calculator className="mr-2 h-4 w-4" />}
+              Calculate Estimated Calories
+            </Button>
+          </CardContent>
+        </Card>
+        
+        <Separator />
+
         <Button type="submit" size="lg" className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
           Save Preferences & Get Meal Plan
         </Button>
