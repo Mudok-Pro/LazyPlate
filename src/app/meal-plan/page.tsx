@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import type { UserPreferences, MealPlanData, MealContextForRecipe } from "@/lib/types";
+import type { UserPreferences, MealPlanData, MealContextForRecipe, DailyMealPlan } from "@/lib/types";
 import { generateMealPlan } from "@/ai/flows/generate-meal-plan.ts";
 import { MealCard } from "@/components/meal-plan/MealCard";
 import { RecipeModal } from "@/components/meal-plan/RecipeModal";
@@ -37,7 +37,9 @@ export default function MealPlanPage() {
         cuisinePreferences: preferences.cuisinePreferences,
         budget: String(preferences.budget), 
         householdSize: Number(preferences.householdSize),
-        mealsPerWeek: Number(preferences.mealsPerWeek),
+        numberOfDays: Number(preferences.numberOfDays),
+        mealsPerDay: Number(preferences.mealsPerDay),
+        includeWorkoutMeals: preferences.includeWorkoutMeals,
         targetDailyCalories: preferences.targetDailyCalories,
         macronutrientTargets: preferences.macronutrientTargets,
         micronutrientPreferences: preferences.micronutrientPreferences,
@@ -45,10 +47,11 @@ export default function MealPlanPage() {
       setMealPlanData(plan);
     } catch (err) {
       console.error("Failed to generate meal plan:", err);
-      setError("Oops! We couldn't generate your meal plan. Please try again in a moment.");
+      const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
+      setError(`Oops! We couldn't generate your meal plan. ${errorMessage}. Please try again.`);
       toast({
         title: "Error Generating Plan",
-        description: "There was an issue creating your meal plan. Please try refreshing.",
+        description: `There was an issue creating your meal plan: ${errorMessage}`,
         variant: "destructive",
       });
     } finally {
@@ -60,8 +63,15 @@ export default function MealPlanPage() {
     const storedPrefs = localStorage.getItem("userPreferences");
     if (storedPrefs) {
       const prefs = JSON.parse(storedPrefs) as UserPreferences;
-      setUserPreferences(prefs);
-      fetchMealPlan(prefs);
+      // Ensure defaults for new fields if they are missing from old stored prefs
+      const completePrefs: UserPreferences = {
+        ...prefs,
+        numberOfDays: prefs.numberOfDays || 7,
+        mealsPerDay: prefs.mealsPerDay || 3,
+        includeWorkoutMeals: prefs.includeWorkoutMeals || false,
+      };
+      setUserPreferences(completePrefs);
+      fetchMealPlan(completePrefs);
     } else {
       router.replace("/onboarding");
     }
@@ -78,7 +88,6 @@ export default function MealPlanPage() {
       description: "Your delicious week of meals is locked in. Enjoy!",
       action: <Button variant="outline" size="sm" onClick={() => console.log("Undo or further action")}>Details</Button>,
     });
-    // Potentially save confirmation state or trigger other actions
   };
 
   const handleRegeneratePlan = () => {
@@ -96,7 +105,7 @@ export default function MealPlanPage() {
   };
 
 
-  if (!userPreferences && isLoading) { // Still loading preferences or redirecting
+  if (!userPreferences && isLoading) {
     return (
       <div className="container mx-auto py-8 px-4 space-y-6">
         <Skeleton className="h-12 w-1/2 mx-auto" />
@@ -110,7 +119,7 @@ export default function MealPlanPage() {
   return (
     <div className="container mx-auto py-8 px-4">
       <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
-        <h1 className="text-3xl font-bold text-primary">Your Weekly Meal Plan</h1>
+        <h1 className="text-3xl font-bold text-primary">Your Meal Plan</h1>
         <div className="flex flex-wrap gap-2">
           <Button onClick={handleEditPreferences} variant="outline" disabled={isLoading}>
             <Edit3 className="w-4 h-4 mr-2" />
@@ -137,7 +146,9 @@ export default function MealPlanPage() {
             <p><strong>Cuisine:</strong> {userPreferences.cuisinePreferences}</p>
             <p><strong>Budget:</strong> {userPreferences.budget}</p>
             <p><strong>Household:</strong> {userPreferences.householdSize} person(s)</p>
-            <p><strong>Meals/Week:</strong> {userPreferences.mealsPerWeek}</p>
+            <p><strong>Plan Duration:</strong> {userPreferences.numberOfDays} day(s)</p>
+            <p><strong>Meals/Day:</strong> {userPreferences.mealsPerDay}</p>
+            <p><strong>Workout Meals:</strong> {userPreferences.includeWorkoutMeals ? "Included" : "Not Included"}</p>
             {userPreferences.allergies && <p><strong>Allergies:</strong> {userPreferences.allergies}</p>}
             {userPreferences.targetDailyCalories && <p><strong>Calories:</strong> ~{userPreferences.targetDailyCalories} kcal/day</p>}
             {userPreferences.macronutrientTargets && <p className="col-span-full sm:col-span-1"><strong>Macro Targets:</strong> {userPreferences.macronutrientTargets}</p>}
@@ -152,7 +163,7 @@ export default function MealPlanPage() {
              <AlertCircle className="h-4 w-4" />
              <AlertTitle>Generating Your Meal Plan...</AlertTitle>
              <AlertDescription>
-               Our AI chefs are crafting a personalized plan based on your preferences, including allergies, calorie, macronutrient, and micronutrient goals if provided. This might take a moment.
+               Our AI chefs are crafting a personalized plan based on your preferences. This might take a moment.
              </AlertDescription>
            </Alert>
            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -160,7 +171,7 @@ export default function MealPlanPage() {
               <Skeleton className="h-96 w-full rounded-lg" />
            </div>
            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-             {[...Array(7)].map((_, i) => <Skeleton key={i} className="h-80 w-full rounded-lg" />)}
+             {[...Array(userPreferences?.numberOfDays || 3)].map((_, i) => <Skeleton key={i} className="h-80 w-full rounded-lg" />)}
            </div>
          </div>
       )}
@@ -173,20 +184,22 @@ export default function MealPlanPage() {
         </Alert>
       )}
 
-      {!isLoading && mealPlanData && (
+      {!isLoading && mealPlanData && mealPlanData.mealPlan && (
         <div className="space-y-8">
-          <Card>
-            <CardContent className="p-6">
-              <GroceryListDisplay groceryList={mealPlanData.groceryList} />
-            </CardContent>
-          </Card>
+          {mealPlanData.groceryList && (
+            <Card>
+              <CardContent className="p-6">
+                <GroceryListDisplay groceryList={mealPlanData.groceryList} />
+              </CardContent>
+            </Card>
+          )}
           
           <h2 className="text-2xl font-semibold text-foreground mt-8 mb-4">Daily Meals</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {mealPlanData.mealPlan.map((dayMeal) => (
+            {mealPlanData.mealPlan.map((dailyPlan: DailyMealPlan) => (
               <MealCard 
-                key={dayMeal.day} 
-                dayMeal={dayMeal} 
+                key={dailyPlan.day} 
+                dailyPlan={dailyPlan} 
                 onViewRecipe={handleViewRecipe}
                 cuisinePreference={userPreferences?.cuisinePreferences || "any"}
               />

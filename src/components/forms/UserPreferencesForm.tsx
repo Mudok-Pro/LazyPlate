@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox"; // Added
 import { useToast } from "@/hooks/use-toast";
 import type { UserPreferences } from "@/lib/types";
 import { calculateDailyCalories, type CalorieCalculatorInputs } from "@/ai/flows/calculate-daily-calories";
@@ -40,17 +41,19 @@ const formSchema = z.object({
   cuisinePreferences: z.string().min(2, "Please specify cuisine preferences (e.g., any, Italian, Mexican)."),
   budget: z.enum(["low", "medium", "high", "any"]),
   householdSize: z.coerce.number().min(1, "Household size must be at least 1.").max(10, "Household size cannot exceed 10."),
-  mealsPerWeek: z.coerce.number().min(1, "Meals per week must be at least 1.").max(21, "Meals per week cannot exceed 21 (3 meals/day)."),
   
+  numberOfDays: z.coerce.number().min(1, "Number of days must be at least 1.").max(7, "Plan duration cannot exceed 7 days."), // New
+  mealsPerDay: z.coerce.number().min(1, "Meals per day must be at least 1.").max(6, "Meals per day cannot exceed 6."), // New
+  includeWorkoutMeals: z.boolean().default(false).optional(), // New
+
   targetDailyCalories: z.coerce.number().positive("Target calories must be a positive number.").optional().nullable(),
   micronutrientPreferences: z.string().optional().nullable(),
   macronutrientTargets: z.string().optional().nullable(),
   allergies: z.string().optional().nullable(),
 
-  // Calculator specific inputs - optional in the form if user manually enters targetDailyCalories
   age: z.coerce.number().min(1, "Age must be at least 1.").optional().nullable(),
-  height: z.coerce.number().min(1, "Height in cm must be positive.").optional().nullable(), // in cm
-  weight: z.coerce.number().min(1, "Weight in kg must be positive.").optional().nullable(), // in kg
+  height: z.coerce.number().min(1, "Height in cm must be positive.").optional().nullable(),
+  weight: z.coerce.number().min(1, "Weight in kg must be positive.").optional().nullable(),
   gender: z.enum(["male", "female", "other"]).optional().nullable(),
   activityLevel: z.enum(["sedentary", "light", "moderate", "active", "veryActive", "extraActive"]).optional().nullable(),
   goal: z.enum(["lose", "maintain", "gain"]).optional().nullable(),
@@ -70,7 +73,9 @@ export function UserPreferencesForm() {
       cuisinePreferences: "",
       budget: "medium",
       householdSize: 1,
-      mealsPerWeek: 7,
+      numberOfDays: 7, // Default
+      mealsPerDay: 3, // Default
+      includeWorkoutMeals: false, // Default
       targetDailyCalories: undefined,
       micronutrientPreferences: "",
       macronutrientTargets: "",
@@ -86,14 +91,15 @@ export function UserPreferencesForm() {
   });
 
   useEffect(() => {
-    // Load preferences from localStorage when the component mounts
     const storedPrefs = localStorage.getItem("userPreferences");
     if (storedPrefs) {
       try {
         const parsedPrefs = JSON.parse(storedPrefs) as UserPreferences;
-        // Ensure optional numeric fields that might be stored as empty strings or null are handled
         const prefsToSet: Partial<z.infer<typeof formSchema>> = {
           ...parsedPrefs,
+          numberOfDays: parsedPrefs.numberOfDays || 7,
+          mealsPerDay: parsedPrefs.mealsPerDay || 3,
+          includeWorkoutMeals: parsedPrefs.includeWorkoutMeals || false,
           targetDailyCalories: parsedPrefs.targetDailyCalories ? Number(parsedPrefs.targetDailyCalories) : undefined,
           macronutrientTargets: parsedPrefs.macronutrientTargets || "",
           allergies: parsedPrefs.allergies || "",
@@ -162,7 +168,9 @@ export function UserPreferencesForm() {
     const preferences: UserPreferences = {
         ...values,
         householdSize: Number(values.householdSize),
-        mealsPerWeek: Number(values.mealsPerWeek),
+        numberOfDays: Number(values.numberOfDays),
+        mealsPerDay: Number(values.mealsPerDay),
+        includeWorkoutMeals: values.includeWorkoutMeals || false,
         targetDailyCalories: values.targetDailyCalories ? Number(values.targetDailyCalories) : undefined,
         micronutrientPreferences: values.micronutrientPreferences || undefined,
         macronutrientTargets: values.macronutrientTargets || undefined,
@@ -193,7 +201,6 @@ export function UserPreferencesForm() {
     }
   }
   
-  // Helper to handle optional number input fields correctly
   const numberFieldOnChange = (field: any, e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     field.onChange(value === '' ? undefined : Number(value));
@@ -240,7 +247,7 @@ export function UserPreferencesForm() {
                     <Textarea placeholder="e.g., Peanuts, Shellfish, Gluten" {...field} onChange={e => optionalStringFieldOnChange(field, e)} value={field.value ?? ''}/>
                   </FormControl>
                   <FormDescription>
-                    List any food allergies. Separate multiple allergies with commas.
+                    List any food allergies. Separate multiple allergies with commas. Meals will strictly avoid these.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -299,20 +306,85 @@ export function UserPreferencesForm() {
                   </FormItem>
                 )}
               />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Separator />
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Meal Plan Structure</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
                 control={form.control}
-                name="mealsPerWeek"
+                name="numberOfDays"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Meals Per Week</FormLabel>
-                    <FormControl>
-                      <Input type="number" min="1" max="21" {...field} />
-                    </FormControl>
+                    <FormLabel>Number of Days in Plan</FormLabel>
+                     <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value || 7)}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select number of days" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {[...Array(7)].map((_, i) => (
+                          <SelectItem key={i + 1} value={String(i + 1)}>{i + 1} Day{i + 1 > 1 ? 's' : ''}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>How many days should the meal plan cover?</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="mealsPerDay"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Meals Per Day</FormLabel>
+                    <Select onValueChange={(value) => field.onChange(Number(value))} value={String(field.value || 3)}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select meals per day" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {[...Array(6)].map((_, i) => (
+                          <SelectItem key={i + 1} value={String(i + 1)}>{i + 1} Meal{i + 1 > 1 ? 's' : ''}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>How many main meals per day?</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
+            <FormField
+              control={form.control}
+              name="includeWorkoutMeals"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 shadow">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel>Include Pre & Post-Workout Meals?</FormLabel>
+                    <FormDescription>
+                      Check this if you&apos;d like dedicated pre-workout and post-workout meals in your plan.
+                    </FormDescription>
+                  </div>
+                </FormItem>
+              )}
+            />
           </CardContent>
         </Card>
 

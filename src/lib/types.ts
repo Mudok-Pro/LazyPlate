@@ -2,37 +2,38 @@
 export interface UserPreferences {
   dietaryRestrictions: string;
   cuisinePreferences: string;
-  budget: "low" | "medium" | "high" | string; // Allow string for custom input, but suggest fixed values
+  budget: "low" | "medium" | "high" | string;
   householdSize: number;
-  mealsPerWeek: number;
+  numberOfDays: number; // New: Replaces mealsPerWeek
+  mealsPerDay: number; // New: Number of main meals per day
+  includeWorkoutMeals: boolean; // New: To add pre/post workout meals
 
-  // Optional fields for user to fill directly or via calculator
-  targetDailyCalories?: number; 
-  micronutrientPreferences?: string; 
-  macronutrientTargets?: string; // New: e.g., "High Protein, Low Carb" or "40P/30C/30F"
-  allergies?: string; // New: e.g., "Peanuts, Shellfish, Gluten"
+  targetDailyCalories?: number;
+  micronutrientPreferences?: string;
+  macronutrientTargets?: string;
+  allergies?: string;
 
-  // Fields for calorie calculator - these are part of UserPreferences
-  // as they might be useful to pre-fill or remember, but are optional.
   age?: number;
-  height?: number; // e.g., in cm
-  weight?: number; // e.g., in kg
+  height?: number;
+  weight?: number;
   gender?: "male" | "female" | "other";
   activityLevel?: "sedentary" | "light" | "moderate" | "active" | "veryActive" | "extraActive";
   goal?: "lose" | "maintain" | "gain";
-  bodyFatPercentage?: number; // Optional, as a percentage e.g., 15 for 15%
+  bodyFatPercentage?: number;
 }
 
-export interface Meal {
+export interface MealEntry {
+  type: string; // e.g., "Meal 1", "Pre-workout Meal", "Snack"
+  name: string; // e.g., "Oatmeal with berries"
+}
+
+export interface DailyMealPlan {
   day: string;
-  breakfast: string;
-  lunch: string;
-  dinner: string;
-  snacks: string;
+  meals: MealEntry[];
 }
 
 export interface MealPlanData {
-  mealPlan: Meal[];
+  mealPlan: DailyMealPlan[];
   groceryList: string;
 }
 
@@ -45,23 +46,21 @@ export interface Recipe {
   estimatedMacronutrients?: string;
 }
 
-// For storing meal name and its potential ingredients for recipe lookup
 export interface MealContextForRecipe {
   mealName: string;
-  // Attempt to extract key ingredients from meal name for better recipe generation
-  potentialIngredients: string; 
+  potentialIngredients: string;
   cuisine: string;
+  mealType: string; // Added for more context
 }
 
-// Types for the new Calorie Calculator AI Flow
 export interface CalorieCalculatorInputs {
   age: number;
-  height: number; // in cm
-  weight: number; // in kg
+  height: number;
+  weight: number;
   gender: "male" | "female" | "other";
   activityLevel: "sedentary" | "light" | "moderate" | "active" | "veryActive" | "extraActive";
   goal: "lose" | "maintain" | "gain";
-  bodyFatPercentage?: number; // Optional
+  bodyFatPercentage?: number;
 }
 
 export interface CalorieCalculatorOutput {

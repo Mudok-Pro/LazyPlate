@@ -1,3 +1,4 @@
+
 // src/ai/flows/provide-recipe-instructions.ts
 'use server';
 /**
@@ -13,6 +14,7 @@ import {z} from 'genkit';
 
 const ProvideRecipeInstructionsInputSchema = z.object({
   mealName: z.string().describe('The name of the meal for which to generate instructions.'),
+  mealType: z.string().describe('The type of the meal (e.g., "Meal 1", "Pre-workout Meal", "Snack"). This provides context for the recipe style.'),
   ingredients: z.string().describe('A comma separated list of ingredients required for the meal.'),
   cuisine: z.string().describe('The cuisine of the meal.'),
 });
@@ -44,17 +46,20 @@ const prompt = ai.definePrompt({
   name: 'provideRecipeInstructionsPrompt',
   input: {schema: ProvideRecipeInstructionsInputSchema},
   output: {schema: ProvideRecipeInstructionsOutputSchema},
-  prompt: `You are a recipe generation expert. You take a meal name, a list of ingredients, and the cuisine of the meal and return a simple, easy to follow recipe with preparation and cooking times.
+  prompt: `You are a recipe generation expert. You take a meal name, its type (e.g., "Meal 1", "Pre-workout Meal"), a list of ingredients, and the cuisine of the meal, then return a simple, easy-to-follow recipe with preparation and cooking times.
 
 Meal Name: {{{mealName}}}
+Meal Type: {{{mealType}}}
 Ingredients: {{{ingredients}}}
 Cuisine: {{{cuisine}}}
 
+Instructions should be very simple and easy to follow, like you are teaching a child to cook.
+If the Meal Type is "Pre-workout Meal" or "Post-workout Meal", aim for recipes that are generally quicker to prepare or simpler, fitting for workout nutrition.
+For "Snack" type meals, keep recipes very simple or suggest ready-to-eat options if applicable.
+
 Additionally, provide an estimated calorie count for the meal (as a number) and an approximation of its macronutrient content (e.g., "Protein: 30g, Carbs: 50g, Fat: 15g" or "P:30g C:50g F:15g"). These are estimates.
 
-Instructions should be very simple and easy to follow, like you are teaching a child to cook.
-
-Respond with a recipe, prep time, cook time, estimated calories, and estimated macronutrients in the format specified by the schema. Make sure the prep time and cook time are reasonable for the recipe.`,
+Respond with a recipe, prep time, cook time, estimated calories, and estimated macronutrients in the format specified by the schema. Make sure the prep time and cook time are reasonable for the recipe and its type.`,
 });
 
 const provideRecipeInstructionsFlow = ai.defineFlow(

@@ -37,7 +37,8 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
         try {
           const recipeData = await provideRecipeInstructions({
             mealName: mealContext.mealName,
-            ingredients: mealContext.potentialIngredients, // Use extracted potential ingredients
+            mealType: mealContext.mealType, // Pass mealType
+            ingredients: mealContext.potentialIngredients,
             cuisine: mealContext.cuisine,
           });
           setRecipe(recipeData);
@@ -65,6 +66,7 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           <DialogTitle className="text-2xl text-primary flex items-center gap-2">
              <CookingPot size={28} /> {mealContext?.mealName || "Recipe"}
           </DialogTitle>
+          {mealContext?.mealType && <DialogDescription className="text-sm text-muted-foreground">Type: {mealContext.mealType}</DialogDescription>}
           {isLoading && (
             <DialogDescription>Fetching your delicious recipe...</DialogDescription>
           )}
@@ -73,14 +75,14 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           )}
         </DialogHeader>
         
-        <ScrollArea className="flex-grow min-h-0"> {/* Added min-h-0 here */}
+        <ScrollArea className="flex-grow min-h-0">
           {isLoading && (
             <div className="space-y-4 p-4">
               <Skeleton className="h-6 w-3/4" />
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-4 w-2/5" /> {/* For Calories skeleton */}
-              <Skeleton className="h-4 w-1/2" /> {/* For Macros skeleton */}
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-20 w-full mt-2" />
               <Skeleton className="h-20 w-full" />
             </div>
@@ -91,7 +93,7 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
               <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1"><Utensils size={16} /> Prep: {recipe.prepTime}</span>
                 <span className="flex items-center gap-1"><TimerIcon size={16} /> Cook: {recipe.cookTime}</span>
-                {recipe.estimatedCalories != null && ( // Check for null or undefined explicitly for numbers
+                {recipe.estimatedCalories != null && (
                   <span className="flex items-center gap-1"><Flame size={16} /> Calories: ~{recipe.estimatedCalories} kcal</span>
                 )}
                 {recipe.estimatedMacronutrients && (
@@ -115,4 +117,3 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
     </Dialog>
   );
 }
-
