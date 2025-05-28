@@ -31,7 +31,7 @@ export default function RootLayout({
         <Providers>
           <div className="relative flex min-h-screen flex-col bg-background">
             <Header />
-            <main className="flex-1">{children}</main>
+            <main className="flex-1 overflow-y-auto">{children}</main>
             <Toaster />
           </div>
         </Providers>
