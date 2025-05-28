@@ -28,7 +28,7 @@ const ProvideRecipeInstructionsOutputSchema = z.object({
   cookTime: z.string().describe('The cooking time for the recipe (e.g., "20 minutes").'),
   instructions: z
     .string()
-    .describe('Simple, easy-to-follow instructions for preparing the meal.'),
+    .describe('Simple, easy-to-follow, numbered instructions for preparing the meal, with each step on a new line.'),
   estimatedCalories: z.number().optional().describe('An estimated calorie count for the meal.'),
   estimatedMacronutrients: z.string().optional().describe('Estimated macronutrients for the meal (e.g., "P: 30g, C: 50g, F: 15g" or "Protein: 30g, Carbs: 50g, Fat: 15g").')
 });
@@ -53,13 +53,19 @@ Meal Type: {{{mealType}}}
 Ingredients: {{{ingredients}}}
 Cuisine: {{{cuisine}}}
 
-Instructions should be very simple and easy to follow, like you are teaching a child to cook.
-If the Meal Type is "Pre-workout Meal" or "Post-workout Meal", aim for recipes that are generally quicker to prepare or simpler, fitting for workout nutrition.
-For "Snack" type meals, keep recipes very simple or suggest ready-to-eat options if applicable.
+Instructions Formatting:
+- The instructions MUST be a numbered list (e.g., "1. First step.", "2. Second step.", etc.).
+- Each step MUST start on a new line.
+- Ensure steps are simple and easy to follow, as if teaching a child to cook.
+- If there are multiple distinct parts to the instructions, ensure there is clear visual separation (like an empty line between numbered steps) for readability.
+- If the Meal Type is "Pre-workout Meal" or "Post-workout Meal", aim for recipes that are generally quicker to prepare or simpler, fitting for workout nutrition.
+- For "Snack" type meals, keep recipes very simple or suggest ready-to-eat options if applicable.
 
+Nutritional Information:
 Additionally, provide an estimated calorie count for the meal (as a number) and an approximation of its macronutrient content (e.g., "Protein: 30g, Carbs: 50g, Fat: 15g" or "P:30g C:50g F:15g"). These are estimates.
 
-Respond with a recipe, prep time, cook time, estimated calories, and estimated macronutrients in the format specified by the schema. Make sure the prep time and cook time are reasonable for the recipe and its type.`,
+Respond with a recipe, prep time, cook time, estimated calories, and estimated macronutrients in the format specified by the schema. Make sure the prep time and cook time are reasonable for the recipe and its type.
+The 'instructions' field in your JSON output should contain the formatted, numbered list of steps as a single string, with newlines separating each step.`,
 });
 
 const provideRecipeInstructionsFlow = ai.defineFlow(
@@ -73,3 +79,4 @@ const provideRecipeInstructionsFlow = ai.defineFlow(
     return output!;
   }
 );
+
