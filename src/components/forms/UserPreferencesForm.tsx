@@ -4,7 +4,7 @@ import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, Controller } from "react-hook-form";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -41,17 +41,17 @@ const formSchema = z.object({
   householdSize: z.coerce.number().min(1, "Household size must be at least 1.").max(10, "Household size cannot exceed 10."),
   mealsPerWeek: z.coerce.number().min(1, "Meals per week must be at least 1.").max(21, "Meals per week cannot exceed 21 (3 meals/day)."),
   
-  targetDailyCalories: z.coerce.number().positive("Target calories must be a positive number.").optional(),
-  micronutrientPreferences: z.string().optional(),
+  targetDailyCalories: z.coerce.number().positive("Target calories must be a positive number.").optional().nullable(),
+  micronutrientPreferences: z.string().optional().nullable(),
 
   // Calculator specific inputs - optional in the form if user manually enters targetDailyCalories
-  age: z.coerce.number().min(1, "Age must be at least 1.").optional(),
-  height: z.coerce.number().min(1, "Height in cm must be positive.").optional(), // in cm
-  weight: z.coerce.number().min(1, "Weight in kg must be positive.").optional(), // in kg
-  gender: z.enum(["male", "female", "other"]).optional(),
-  activityLevel: z.enum(["sedentary", "light", "moderate", "active", "veryActive", "extraActive"]).optional(),
-  goal: z.enum(["lose", "maintain", "gain"]).optional(),
-  bodyFatPercentage: z.coerce.number().min(0).max(100, "Body fat % must be between 0 and 100.").optional(),
+  age: z.coerce.number().min(1, "Age must be at least 1.").optional().nullable(),
+  height: z.coerce.number().min(1, "Height in cm must be positive.").optional().nullable(), // in cm
+  weight: z.coerce.number().min(1, "Weight in kg must be positive.").optional().nullable(), // in kg
+  gender: z.enum(["male", "female", "other"]).optional().nullable(),
+  activityLevel: z.enum(["sedentary", "light", "moderate", "active", "veryActive", "extraActive"]).optional().nullable(),
+  goal: z.enum(["lose", "maintain", "gain"]).optional().nullable(),
+  bodyFatPercentage: z.coerce.number().min(0).max(100, "Body fat % must be between 0 and 100.").optional().nullable(),
 });
 
 export function UserPreferencesForm() {
@@ -80,6 +80,31 @@ export function UserPreferencesForm() {
     },
   });
 
+  useEffect(() => {
+    // Load preferences from localStorage when the component mounts
+    const storedPrefs = localStorage.getItem("userPreferences");
+    if (storedPrefs) {
+      try {
+        const parsedPrefs = JSON.parse(storedPrefs) as UserPreferences;
+        // Ensure optional numeric fields that might be stored as empty strings or null are handled
+        const prefsToSet: Partial<z.infer<typeof formSchema>> = {
+          ...parsedPrefs,
+          targetDailyCalories: parsedPrefs.targetDailyCalories ? Number(parsedPrefs.targetDailyCalories) : undefined,
+          age: parsedPrefs.age ? Number(parsedPrefs.age) : undefined,
+          height: parsedPrefs.height ? Number(parsedPrefs.height) : undefined,
+          weight: parsedPrefs.weight ? Number(parsedPrefs.weight) : undefined,
+          bodyFatPercentage: parsedPrefs.bodyFatPercentage ? Number(parsedPrefs.bodyFatPercentage) : undefined,
+        };
+        form.reset(prefsToSet);
+      } catch (error) {
+        console.error("Failed to parse user preferences from localStorage", error);
+        // Optionally clear corrupted data
+        // localStorage.removeItem("userPreferences");
+      }
+    }
+  }, [form]);
+
+
   async function handleCalculateCalories() {
     const { age, height, weight, gender, activityLevel, goal, bodyFatPercentage } = form.getValues();
 
@@ -102,7 +127,7 @@ export function UserPreferencesForm() {
         gender,
         activityLevel,
         goal,
-        bodyFatPercentage: bodyFatPercentage || undefined, // Ensure it's number or undefined
+        bodyFatPercentage: bodyFatPercentage || undefined, 
       };
       const result = await calculateDailyCalories(inputs);
       if (result && typeof result.estimatedDailyCalories === 'number') {
@@ -131,13 +156,16 @@ export function UserPreferencesForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     const preferences: UserPreferences = {
         ...values,
-        // Ensure numeric fields are numbers, not strings from input
         householdSize: Number(values.householdSize),
         mealsPerWeek: Number(values.mealsPerWeek),
         targetDailyCalories: values.targetDailyCalories ? Number(values.targetDailyCalories) : undefined,
+        micronutrientPreferences: values.micronutrientPreferences || undefined,
         age: values.age ? Number(values.age) : undefined,
         height: values.height ? Number(values.height) : undefined,
         weight: values.weight ? Number(values.weight) : undefined,
+        gender: values.gender || undefined,
+        activityLevel: values.activityLevel || undefined,
+        goal: values.goal || undefined,
         bodyFatPercentage: values.bodyFatPercentage ? Number(values.bodyFatPercentage) : undefined,
     };
     
@@ -157,6 +185,18 @@ export function UserPreferencesForm() {
       });
     }
   }
+  
+  // Helper to handle optional number input fields correctly
+  const numberFieldOnChange = (field: any, e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    field.onChange(value === '' ? undefined : Number(value));
+  };
+  
+  const optionalStringFieldOnChange = (field: any, e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+    const value = e.target.value;
+    field.onChange(value === '' ? undefined : value);
+  };
+
 
   return (
     <Form {...form}>
@@ -206,7 +246,7 @@ export function UserPreferencesForm() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Weekly Budget</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value || undefined}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select budget" />
@@ -271,7 +311,7 @@ export function UserPreferencesForm() {
                 <FormItem>
                   <FormLabel>Target Daily Calories</FormLabel>
                   <FormControl>
-                    <Input type="number" placeholder="e.g., 2000" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                    <Input type="number" placeholder="e.g., 2000" {...field} onChange={e => numberFieldOnChange(field, e)} value={field.value ?? ''}/>
                   </FormControl>
                   <FormDescription>
                     Your desired daily caloric intake. Can be auto-filled by the calculator.
@@ -287,7 +327,7 @@ export function UserPreferencesForm() {
                 <FormItem>
                   <FormLabel>Micronutrient Preferences</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="e.g., High in Iron, Vitamin D, Omega-3" {...field} />
+                    <Textarea placeholder="e.g., High in Iron, Vitamin D, Omega-3" {...field} onChange={e => optionalStringFieldOnChange(field, e)} value={field.value ?? ''}/>
                   </FormControl>
                   <FormDescription>
                     List any specific vitamins or minerals you want to focus on.
@@ -317,7 +357,7 @@ export function UserPreferencesForm() {
                   <FormItem>
                     <FormLabel>Age (Years)</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="e.g., 30" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                      <Input type="number" placeholder="e.g., 30" {...field} onChange={e => numberFieldOnChange(field, e)} value={field.value ?? ''}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -329,7 +369,7 @@ export function UserPreferencesForm() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Gender</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value ?? undefined}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select gender" />
@@ -354,7 +394,7 @@ export function UserPreferencesForm() {
                   <FormItem>
                     <FormLabel>Height (cm)</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="e.g., 175" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                      <Input type="number" placeholder="e.g., 175" {...field} onChange={e => numberFieldOnChange(field, e)} value={field.value ?? ''}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -367,7 +407,7 @@ export function UserPreferencesForm() {
                   <FormItem>
                     <FormLabel>Weight (kg)</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="e.g., 70" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                      <Input type="number" placeholder="e.g., 70" {...field} onChange={e => numberFieldOnChange(field, e)} value={field.value ?? ''}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -380,7 +420,7 @@ export function UserPreferencesForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Activity Level</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value ?? undefined}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select activity level" />
@@ -406,7 +446,7 @@ export function UserPreferencesForm() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Primary Goal</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value ?? undefined}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select goal" />
@@ -429,7 +469,7 @@ export function UserPreferencesForm() {
                   <FormItem>
                     <FormLabel>Body Fat % (Optional)</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="e.g., 15" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+                      <Input type="number" placeholder="e.g., 15" {...field} onChange={e => numberFieldOnChange(field, e)} value={field.value ?? ''}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>

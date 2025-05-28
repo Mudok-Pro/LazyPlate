@@ -6,9 +6,9 @@ export default function OnboardingPage() {
     <div className="container mx-auto py-8 px-4 flex flex-col items-center">
       <Card className="w-full max-w-2xl shadow-xl">
         <CardHeader className="text-center">
-          <CardTitle className="text-3xl font-bold text-primary">Welcome to LazyPlate!</CardTitle>
+          <CardTitle className="text-3xl font-bold text-primary">Customize Your Meal Plan</CardTitle>
           <CardDescription className="text-lg text-muted-foreground pt-2">
-            Let's personalize your meal planning experience. Tell us a bit about your preferences.
+            Update your meal preferences below. Your new plan will reflect these changes.
           </CardDescription>
         </CardHeader>
         <CardContent>

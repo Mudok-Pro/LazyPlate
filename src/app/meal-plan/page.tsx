@@ -10,7 +10,7 @@ import { MealCard } from "@/components/meal-plan/MealCard";
 import { RecipeModal } from "@/components/meal-plan/RecipeModal";
 import { GroceryListDisplay } from "@/components/meal-plan/GroceryListDisplay";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertCircle, CheckCircle2, RotateCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, RotateCw, Edit3 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -36,8 +36,8 @@ export default function MealPlanPage() {
         budget: String(preferences.budget), 
         householdSize: Number(preferences.householdSize),
         mealsPerWeek: Number(preferences.mealsPerWeek),
-        targetDailyCalories: preferences.targetDailyCalories, // Pass new preference
-        micronutrientPreferences: preferences.micronutrientPreferences, // Pass new preference
+        targetDailyCalories: preferences.targetDailyCalories,
+        micronutrientPreferences: preferences.micronutrientPreferences,
       });
       setMealPlanData(plan);
     } catch (err) {
@@ -88,6 +88,10 @@ export default function MealPlanPage() {
     }
   };
 
+  const handleEditPreferences = () => {
+    router.push("/onboarding");
+  };
+
 
   if (!userPreferences && isLoading) { // Still loading preferences or redirecting
     return (
@@ -104,7 +108,11 @@ export default function MealPlanPage() {
     <div className="container mx-auto py-8 px-4">
       <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
         <h1 className="text-3xl font-bold text-primary">Your Weekly Meal Plan</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={handleEditPreferences} variant="outline" disabled={isLoading}>
+            <Edit3 className="w-4 h-4 mr-2" />
+            Edit Preferences
+          </Button>
           <Button onClick={handleRegeneratePlan} variant="outline" disabled={isLoading}>
             <RotateCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
             Regenerate Plan
