@@ -44,7 +44,7 @@ const MealPlanOutputSchema = z.object({
   ).describe('A list of meals for the week, including breakfast, lunch, dinner, and snacks.'),
   groceryList: z
     .string()
-    .describe('A categorized shopping list for all the ingredients in the meal plan.'),
+    .describe('A categorized shopping list for all the ingredients in the meal plan, including estimated quantities.'),
 });
 
 export type MealPlanOutput = z.infer<typeof MealPlanOutputSchema>;
@@ -69,12 +69,12 @@ Meals per Week: {{{mealsPerWeek}}}
 {{#if macronutrientTargets}}Macronutrient Targets: {{{macronutrientTargets}}}{{/if}}
 {{#if micronutrientPreferences}}Micronutrient Preferences: {{{micronutrientPreferences}}}{{/if}}
 
-Ensure that the meal plan is balanced and healthy. 
+Ensure that the meal plan is balanced and healthy.
 {{#if allergies}}It is CRITICAL that all meals strictly AVOID any ingredients listed in the allergies: {{{allergies}}}. Double-check this.{{/if}}
 {{#if targetDailyCalories}}Attempt to align the total daily calories for each day reasonably close to the user's target of {{{targetDailyCalories}}} calories.{{/if}}
 {{#if macronutrientTargets}}Attempt to meet the specified macronutrient targets: {{{macronutrientTargets}}}.{{/if}}
 {{#if micronutrientPreferences}}Try to include foods rich in the specified micronutrients: {{{micronutrientPreferences}}}.{{/if}}
-Also, provide a categorized shopping list for all the ingredients in the meal plan.
+Also, provide a categorized shopping list for all the ingredients in the meal plan, including estimated quantities (e.g., "Chicken breast: 1kg", "Sweet potatoes: 2kg", "Olive oil: 250ml"). Consider the household size when estimating quantities.
 
 Output should be in JSON format.
 
@@ -97,7 +97,7 @@ Here's an example of the desired JSON output format:
       "snacks": "Greek yogurt with fruit"
     }
   ],
-  "groceryList": "Fruits: Berries, Apple. \\nVegetables: Assorted roasted vegetables, lettuce, stir fry mix.\\nGrains: Oatmeal, bread, quinoa, brown rice.\\nProtein: Eggs, chicken, salmon, greek yogurt, peanut butter.\\nOther: Nuts, chickpeas."
+  "groceryList": "Fruits: Berries (200g), Apples (4 for a household of 1, adjust accordingly). \\nVegetables: Assorted roasted vegetables (1kg), Lettuce (1 head), Stir fry mix (500g).\\nGrains: Oatmeal (500g), Whole-wheat bread (1 loaf), Quinoa (200g), Brown rice (250g).\\nProtein: Eggs (1 dozen), Chicken breast (approx. 200g per person for meals it's in, e.g. 1kg for 2 people for 2-3 meals), Salmon fillets (1 per person per meal, e.g., 4 x 150g for 2 people for 2 meals), Greek yogurt (500g), Peanut butter (250g).\\nOther: Nuts (100g), Chickpeas (1 can, 400g)."
 }
 `,
 });
@@ -113,3 +113,4 @@ const generateMealPlanFlow = ai.defineFlow(
     return output!;
   }
 );
+

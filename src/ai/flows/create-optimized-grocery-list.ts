@@ -14,7 +14,7 @@ import {z} from 'genkit';
 const CreateOptimizedGroceryListInputSchema = z.object({
   mealPlan: z
     .string()
-    .describe("A 7-day meal plan with breakfast, lunch, dinner, and snacks."),
+    .describe("A 7-day meal plan with breakfast, lunch, dinner, and snacks. This plan implies a household size which should be considered for quantities."),
   dietaryRestrictions: z
     .string()
     .describe("The user's dietary restrictions (e.g., vegan, keto)."),
@@ -27,7 +27,7 @@ export type CreateOptimizedGroceryListInput = z.infer<typeof CreateOptimizedGroc
 const CreateOptimizedGroceryListOutputSchema = z.object({
   groceryList: z
     .string()
-    .describe("An optimized grocery list, categorized for efficient shopping and minimizing food waste."),
+    .describe("An optimized grocery list, categorized for efficient shopping and minimizing food waste, including estimated quantities for each item."),
 });
 export type CreateOptimizedGroceryListOutput = z.infer<typeof CreateOptimizedGroceryListOutputSchema>;
 
@@ -42,6 +42,7 @@ const prompt = ai.definePrompt({
   input: {schema: CreateOptimizedGroceryListInputSchema},
   output: {schema: CreateOptimizedGroceryListOutputSchema},
   prompt: `You are a personal assistant that specializes in creating optimized grocery lists. Based on the user's meal plan, dietary restrictions, and cuisine preferences, create an optimized grocery list that is categorized for efficient shopping and minimizes food waste.
+Include estimated quantities for each item (e.g., "Chicken breast: 1kg", "Sweet potatoes: 2kg", "Olive oil: 250ml"). The meal plan provided implies a certain number of servings per meal (based on original household size during plan generation); ensure quantities reflect this to minimize waste.
 
 Meal Plan: {{{mealPlan}}}
 Dietary Restrictions: {{{dietaryRestrictions}}}
@@ -61,3 +62,4 @@ const createOptimizedGroceryListFlow = ai.defineFlow(
     return output!;
   }
 );
+
