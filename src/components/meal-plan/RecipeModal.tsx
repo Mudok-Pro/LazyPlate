@@ -44,7 +44,8 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           setRecipe(recipeData);
         } catch (err) {
           console.error("Failed to fetch recipe:", err);
-          setError("Sorry, we couldn't fetch the recipe right now. Please try again later.");
+          const errorMessage = err instanceof Error ? err.message : "An unknown error occurred";
+          setError(`Sorry, we couldn't fetch the recipe right now. ${errorMessage}. Please try again later.`);
         } finally {
           setIsLoading(false);
         }
@@ -62,7 +63,7 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg md:max-w-xl lg:max-w-2xl max-h-[90vh] flex flex-col">
-        <DialogHeader>
+        <DialogHeader className="pr-6"> {/* Added pr-6 to prevent overlap with close button */}
           <DialogTitle className="text-2xl text-primary flex items-center gap-2">
              <CookingPot size={28} /> {mealContext?.mealName || "Recipe"}
           </DialogTitle>
@@ -75,39 +76,41 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           )}
         </DialogHeader>
         
-        <ScrollArea className="flex-grow min-h-0">
-          {isLoading && (
-            <div className="space-y-4 p-4">
-              <Skeleton className="h-6 w-3/4" />
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-4 w-2/5" />
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-20 w-full mt-2" />
-              <Skeleton className="h-20 w-full" />
-            </div>
-          )}
-          {recipe && !isLoading && (
-            <div className="space-y-4 p-4">
-              <h3 className="text-xl font-semibold text-accent">{recipe.recipeName}</h3>
-              <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
-                <span className="flex items-center gap-1"><Utensils size={16} /> Prep: {recipe.prepTime}</span>
-                <span className="flex items-center gap-1"><TimerIcon size={16} /> Cook: {recipe.cookTime}</span>
-                {recipe.estimatedCalories != null && (
-                  <span className="flex items-center gap-1"><Flame size={16} /> Calories: ~{recipe.estimatedCalories} kcal</span>
-                )}
-                {recipe.estimatedMacronutrients && (
-                  <span className="flex items-center gap-1"><PieChart size={16} /> Macros: {recipe.estimatedMacronutrients}</span>
-                )}
+        <ScrollArea className="flex-grow min-h-0"> {/* Ensure ScrollArea can shrink and grow */}
+          <div className="p-4 pb-8"> {/* Added more bottom padding (pb-8) to this inner div */}
+            {isLoading && (
+              <div className="space-y-4">
+                <Skeleton className="h-6 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-4 w-2/5" />
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-20 w-full mt-2" />
+                <Skeleton className="h-20 w-full" />
               </div>
-              <div>
-                <h4 className="font-semibold mb-2 text-foreground mt-3">Instructions:</h4>
-                <p className="whitespace-pre-line text-foreground/90 leading-relaxed">
-                  {recipe.instructions}
-                </p>
+            )}
+            {recipe && !isLoading && (
+              <div className="space-y-4">
+                <h3 className="text-xl font-semibold text-accent">{recipe.recipeName}</h3>
+                <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                  <span className="flex items-center gap-1"><Utensils size={16} /> Prep: {recipe.prepTime}</span>
+                  <span className="flex items-center gap-1"><TimerIcon size={16} /> Cook: {recipe.cookTime}</span>
+                  {recipe.estimatedCalories != null && (
+                    <span className="flex items-center gap-1"><Flame size={16} /> Calories: ~{recipe.estimatedCalories} kcal</span>
+                  )}
+                  {recipe.estimatedMacronutrients && (
+                    <span className="flex items-center gap-1"><PieChart size={16} /> Macros: {recipe.estimatedMacronutrients}</span>
+                  )}
+                </div>
+                <div>
+                  <h4 className="font-semibold mb-2 text-foreground mt-3">Instructions:</h4>
+                  <p className="whitespace-pre-line text-foreground/90 leading-relaxed">
+                    {recipe.instructions}
+                  </p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </ScrollArea>
         
         <DialogFooter className="mt-auto pt-4">
@@ -117,3 +120,4 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
     </Dialog>
   );
 }
+
