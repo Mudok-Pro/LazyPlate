@@ -41,6 +41,8 @@ export interface Recipe {
   prepTime: string;
   cookTime: string;
   instructions: string;
+  estimatedCalories?: number;
+  estimatedMacronutrients?: string;
 }
 
 // For storing meal name and its potential ingredients for recipe lookup

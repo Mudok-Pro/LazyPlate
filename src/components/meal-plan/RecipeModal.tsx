@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -14,7 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MealContextForRecipe, Recipe } from "@/lib/types";
 import { provideRecipeInstructions } from "@/ai/flows/provide-recipe-instructions";
-import { CookingPot, TimerIcon, Utensils } from "lucide-react";
+import { CookingPot, TimerIcon, Utensils, Flame, PieChart } from "lucide-react";
 
 interface RecipeModalProps {
   mealContext: MealContextForRecipe | null;
@@ -72,25 +73,33 @@ export function RecipeModal({ mealContext, isOpen, onClose }: RecipeModalProps) 
           )}
         </DialogHeader>
         
-        <ScrollArea className="flex-grow pr-6 -mr-6"> {/* Negative margin to compensate for scrollbar */}
+        <ScrollArea className="flex-grow"> {/* Removed pr-6 -mr-6 */}
           {isLoading && (
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 p-4"> {/* Added p-4 */}
               <Skeleton className="h-6 w-3/4" />
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-4 w-2/5" /> {/* For Calories skeleton */}
+              <Skeleton className="h-4 w-1/2" /> {/* For Macros skeleton */}
+              <Skeleton className="h-20 w-full mt-2" />
               <Skeleton className="h-20 w-full" />
             </div>
           )}
           {recipe && !isLoading && (
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 p-4"> {/* Added p-4 */}
               <h3 className="text-xl font-semibold text-accent">{recipe.recipeName}</h3>
-              <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+              <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1"><Utensils size={16} /> Prep: {recipe.prepTime}</span>
                 <span className="flex items-center gap-1"><TimerIcon size={16} /> Cook: {recipe.cookTime}</span>
+                {recipe.estimatedCalories != null && ( // Check for null or undefined explicitly for numbers
+                  <span className="flex items-center gap-1"><Flame size={16} /> Calories: ~{recipe.estimatedCalories} kcal</span>
+                )}
+                {recipe.estimatedMacronutrients && (
+                  <span className="flex items-center gap-1"><PieChart size={16} /> Macros: {recipe.estimatedMacronutrients}</span>
+                )}
               </div>
               <div>
-                <h4 className="font-semibold mb-2 text-foreground">Instructions:</h4>
+                <h4 className="font-semibold mb-2 text-foreground mt-3">Instructions:</h4>
                 <p className="whitespace-pre-line text-foreground/90 leading-relaxed">
                   {recipe.instructions}
                 </p>
