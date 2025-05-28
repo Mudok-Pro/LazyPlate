@@ -1,8 +1,9 @@
+
 "use client";
 
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, Controller } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 
@@ -43,6 +44,8 @@ const formSchema = z.object({
   
   targetDailyCalories: z.coerce.number().positive("Target calories must be a positive number.").optional().nullable(),
   micronutrientPreferences: z.string().optional().nullable(),
+  macronutrientTargets: z.string().optional().nullable(),
+  allergies: z.string().optional().nullable(),
 
   // Calculator specific inputs - optional in the form if user manually enters targetDailyCalories
   age: z.coerce.number().min(1, "Age must be at least 1.").optional().nullable(),
@@ -70,6 +73,8 @@ export function UserPreferencesForm() {
       mealsPerWeek: 7,
       targetDailyCalories: undefined,
       micronutrientPreferences: "",
+      macronutrientTargets: "",
+      allergies: "",
       age: undefined,
       height: undefined,
       weight: undefined,
@@ -90,6 +95,8 @@ export function UserPreferencesForm() {
         const prefsToSet: Partial<z.infer<typeof formSchema>> = {
           ...parsedPrefs,
           targetDailyCalories: parsedPrefs.targetDailyCalories ? Number(parsedPrefs.targetDailyCalories) : undefined,
+          macronutrientTargets: parsedPrefs.macronutrientTargets || "",
+          allergies: parsedPrefs.allergies || "",
           age: parsedPrefs.age ? Number(parsedPrefs.age) : undefined,
           height: parsedPrefs.height ? Number(parsedPrefs.height) : undefined,
           weight: parsedPrefs.weight ? Number(parsedPrefs.weight) : undefined,
@@ -98,8 +105,6 @@ export function UserPreferencesForm() {
         form.reset(prefsToSet);
       } catch (error) {
         console.error("Failed to parse user preferences from localStorage", error);
-        // Optionally clear corrupted data
-        // localStorage.removeItem("userPreferences");
       }
     }
   }, [form]);
@@ -160,6 +165,8 @@ export function UserPreferencesForm() {
         mealsPerWeek: Number(values.mealsPerWeek),
         targetDailyCalories: values.targetDailyCalories ? Number(values.targetDailyCalories) : undefined,
         micronutrientPreferences: values.micronutrientPreferences || undefined,
+        macronutrientTargets: values.macronutrientTargets || undefined,
+        allergies: values.allergies || undefined,
         age: values.age ? Number(values.age) : undefined,
         height: values.height ? Number(values.height) : undefined,
         weight: values.weight ? Number(values.weight) : undefined,
@@ -218,6 +225,22 @@ export function UserPreferencesForm() {
                   </FormControl>
                   <FormDescription>
                     List any dietary needs or restrictions.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="allergies"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Allergies</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="e.g., Peanuts, Shellfish, Gluten" {...field} onChange={e => optionalStringFieldOnChange(field, e)} value={field.value ?? ''}/>
+                  </FormControl>
+                  <FormDescription>
+                    List any food allergies. Separate multiple allergies with commas.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -299,8 +322,8 @@ export function UserPreferencesForm() {
           <CardHeader>
             <CardTitle className="text-xl">Calorie & Nutrient Goals (Optional)</CardTitle>
             <CardDescription>
-              Provide your target daily calories and any specific micronutrients you're focusing on.
-              Or, use our calculator below.
+              Provide your target daily calories, macronutrient targets (e.g., high protein, 40P/30C/30F), and any specific micronutrients you're focusing on.
+              Or, use our calculator below for calorie estimation.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -315,6 +338,22 @@ export function UserPreferencesForm() {
                   </FormControl>
                   <FormDescription>
                     Your desired daily caloric intake. Can be auto-filled by the calculator.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="macronutrientTargets"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Macronutrient Targets</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="e.g., High Protein, Low Carb or 40% Protein, 30% Carbs, 30% Fat" {...field} onChange={e => optionalStringFieldOnChange(field, e)} value={field.value ?? ''}/>
+                  </FormControl>
+                  <FormDescription>
+                    Specify your desired macronutrient distribution or focus.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

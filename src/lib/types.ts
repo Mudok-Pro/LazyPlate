@@ -1,3 +1,4 @@
+
 export interface UserPreferences {
   dietaryRestrictions: string;
   cuisinePreferences: string;
@@ -8,6 +9,8 @@ export interface UserPreferences {
   // Optional fields for user to fill directly or via calculator
   targetDailyCalories?: number; 
   micronutrientPreferences?: string; 
+  macronutrientTargets?: string; // New: e.g., "High Protein, Low Carb" or "40P/30C/30F"
+  allergies?: string; // New: e.g., "Peanuts, Shellfish, Gluten"
 
   // Fields for calorie calculator - these are part of UserPreferences
   // as they might be useful to pre-fill or remember, but are optional.

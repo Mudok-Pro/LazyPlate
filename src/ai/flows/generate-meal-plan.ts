@@ -1,3 +1,4 @@
+
 // use server'
 'use server';
 /**
@@ -17,6 +18,7 @@ const MealPlanInputSchema = z.object({
     .describe(
       'Dietary restrictions of the user, such as vegan, vegetarian, gluten-free, keto, etc.'
     ),
+  allergies: z.string().optional().describe('A comma-separated list of food allergies the user has (e.g., peanuts, shellfish). Meals must strictly avoid these ingredients.'),
   cuisinePreferences: z
     .string()
     .describe('Cuisine preferences of the user, such as Italian, Mexican, Indian, etc.'),
@@ -24,6 +26,7 @@ const MealPlanInputSchema = z.object({
   householdSize: z.number().describe('The number of people in the household.'),
   mealsPerWeek: z.number().describe('The number of meals the user wants per week.'),
   targetDailyCalories: z.number().optional().describe('Optional target daily caloric intake for the user.'),
+  macronutrientTargets: z.string().optional().describe('Optional macronutrient targets for the user (e.g., high protein, low carb, or 40% Protein / 30% Carbs / 30% Fat).'),
   micronutrientPreferences: z.string().optional().describe('Optional micronutrient preferences for the user (e.g., high in Iron, Vitamin D).'),
 });
 
@@ -54,18 +57,22 @@ const prompt = ai.definePrompt({
   name: 'generateMealPlanPrompt',
   input: {schema: MealPlanInputSchema},
   output: {schema: MealPlanOutputSchema},
-  prompt: `You are a meal planning expert. Generate a 7-day meal plan based on the user's dietary restrictions, cuisine preferences, budget, household size, and the number of meals they want per week.
+  prompt: `You are a meal planning expert. Generate a 7-day meal plan based on the user's dietary restrictions, allergies, cuisine preferences, budget, household size, and the number of meals they want per week.
 
 Dietary Restrictions: {{{dietaryRestrictions}}}
+{{#if allergies}}Allergies (Strictly Avoid): {{{allergies}}}{{/if}}
 Cuisine Preferences: {{{cuisinePreferences}}}
 Budget: {{{budget}}}
 Household Size: {{{householdSize}}}
 Meals per Week: {{{mealsPerWeek}}}
 {{#if targetDailyCalories}}Target Daily Calories: {{{targetDailyCalories}}}{{/if}}
+{{#if macronutrientTargets}}Macronutrient Targets: {{{macronutrientTargets}}}{{/if}}
 {{#if micronutrientPreferences}}Micronutrient Preferences: {{{micronutrientPreferences}}}{{/if}}
 
 Ensure that the meal plan is balanced and healthy. 
+{{#if allergies}}It is CRITICAL that all meals strictly AVOID any ingredients listed in the allergies: {{{allergies}}}. Double-check this.{{/if}}
 {{#if targetDailyCalories}}Attempt to align the total daily calories for each day reasonably close to the user's target of {{{targetDailyCalories}}} calories.{{/if}}
+{{#if macronutrientTargets}}Attempt to meet the specified macronutrient targets: {{{macronutrientTargets}}}.{{/if}}
 {{#if micronutrientPreferences}}Try to include foods rich in the specified micronutrients: {{{micronutrientPreferences}}}.{{/if}}
 Also, provide a categorized shopping list for all the ingredients in the meal plan.
 

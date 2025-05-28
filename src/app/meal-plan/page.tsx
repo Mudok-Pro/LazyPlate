@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
@@ -32,11 +33,13 @@ export default function MealPlanPage() {
     try {
       const plan = await generateMealPlan({
         dietaryRestrictions: preferences.dietaryRestrictions,
+        allergies: preferences.allergies,
         cuisinePreferences: preferences.cuisinePreferences,
         budget: String(preferences.budget), 
         householdSize: Number(preferences.householdSize),
         mealsPerWeek: Number(preferences.mealsPerWeek),
         targetDailyCalories: preferences.targetDailyCalories,
+        macronutrientTargets: preferences.macronutrientTargets,
         micronutrientPreferences: preferences.micronutrientPreferences,
       });
       setMealPlanData(plan);
@@ -129,14 +132,16 @@ export default function MealPlanPage() {
           <CardHeader>
             <CardTitle className="text-xl text-accent">Current Preferences</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
+          <CardContent className="text-sm text-muted-foreground grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
             <p><strong>Diet:</strong> {userPreferences.dietaryRestrictions}</p>
             <p><strong>Cuisine:</strong> {userPreferences.cuisinePreferences}</p>
             <p><strong>Budget:</strong> {userPreferences.budget}</p>
             <p><strong>Household:</strong> {userPreferences.householdSize} person(s)</p>
             <p><strong>Meals/Week:</strong> {userPreferences.mealsPerWeek}</p>
+            {userPreferences.allergies && <p><strong>Allergies:</strong> {userPreferences.allergies}</p>}
             {userPreferences.targetDailyCalories && <p><strong>Calories:</strong> ~{userPreferences.targetDailyCalories} kcal/day</p>}
-            {userPreferences.micronutrientPreferences && <p className="col-span-full"><strong>Micronutrients:</strong> {userPreferences.micronutrientPreferences}</p>}
+            {userPreferences.macronutrientTargets && <p className="col-span-full sm:col-span-1"><strong>Macro Targets:</strong> {userPreferences.macronutrientTargets}</p>}
+            {userPreferences.micronutrientPreferences && <p className="col-span-full sm:col-span-1"><strong>Micronutrients:</strong> {userPreferences.micronutrientPreferences}</p>}
           </CardContent>
         </Card>
       )}
@@ -147,7 +152,7 @@ export default function MealPlanPage() {
              <AlertCircle className="h-4 w-4" />
              <AlertTitle>Generating Your Meal Plan...</AlertTitle>
              <AlertDescription>
-               Our AI chefs are crafting a personalized plan based on your preferences, including calorie and micronutrient goals if provided. This might take a moment.
+               Our AI chefs are crafting a personalized plan based on your preferences, including allergies, calorie, macronutrient, and micronutrient goals if provided. This might take a moment.
              </AlertDescription>
            </Alert>
            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
