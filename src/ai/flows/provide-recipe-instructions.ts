@@ -46,7 +46,7 @@ const prompt = ai.definePrompt({
   name: 'provideRecipeInstructionsPrompt',
   input: {schema: ProvideRecipeInstructionsInputSchema},
   output: {schema: ProvideRecipeInstructionsOutputSchema},
-  prompt: `You are a recipe generation expert. You take a meal name, its type (e.g., "Meal 1", "Pre-workout Meal"), a list of ingredients, and the cuisine of the meal, then return a simple, easy-to-follow recipe with preparation and cooking times.
+  prompt: `You are a recipe generation expert. You take a meal name, its type (e.g., "Meal 1", "Pre-workout Meal"), a list of ingredients, and the cuisine of the meal, then return a clear, easy-to-follow recipe with preparation and cooking times.
 
 Meal Name: {{{mealName}}}
 Meal Type: {{{mealType}}}
@@ -56,7 +56,7 @@ Cuisine: {{{cuisine}}}
 Instructions Formatting:
 - The instructions MUST be a numbered list (e.g., "1. First step.", "2. Second step.", etc.).
 - Each step MUST start on a new line.
-- Ensure steps are simple and easy to follow, as if teaching a child to cook.
+- Ensure steps are clear, concise, and comprehensive, suitable for an adult home cook. Each step should be actionable and easy to understand.
 - If there are multiple distinct parts to the instructions, ensure there is clear visual separation (like an empty line between numbered steps) for readability.
 - If the Meal Type is "Pre-workout Meal" or "Post-workout Meal", aim for recipes that are generally quicker to prepare or simpler, fitting for workout nutrition.
 - For "Snack" type meals, keep recipes very simple or suggest ready-to-eat options if applicable.
