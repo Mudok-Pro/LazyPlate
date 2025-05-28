@@ -66,3 +66,17 @@ export interface CalorieCalculatorInputs {
 export interface CalorieCalculatorOutput {
   estimatedDailyCalories: number;
 }
+
+// For meal replacement feature
+export interface MealIdentifier {
+  day: string; // Day of the meal, e.g., "Day 1"
+  mealIndex: number; // Index of the meal within that day's 'meals' array
+  originalMealName: string;
+  originalMealType: string;
+}
+
+export interface AlternativeMeal {
+  name: string;
+  estimatedCookTime?: string;
+  tags?: string[]; // e.g., ["Quick", "Easy"]
+}
